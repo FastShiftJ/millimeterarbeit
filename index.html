@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Millimeterarbeit</title>
+<meta name="claude:search" content="Ein 3D-Einparkspiel in der Verfolgerperspektive auf Deutsch. Man steuert einen Fahrer im roten Cabrio und parkt in zehn immer engeren Lücken, ohne etwas zu berühren. Pro Level gibt es drei Leben. Mit Rückfahrkamera, Tastatur- und Touch-Steuerung. Auch: Parkspiel, Parking Game, Autospiel.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="game.css">
+</head>
+<body data-state="load">
+<canvas id="view" aria-label="3D-Ansicht des Spiels"></canvas>
+
+<div id="hud">
+  <div id="info">
+    <b id="num">1</b>
+    <div><strong id="lvname">Supermarkt</strong><span id="clock">0:00</span></div>
+    <div id="lives" role="img" aria-label="3 Leben"></div>
+  </div>
+  <div id="tools">
+    <button id="bcam" aria-label="Kamera wechseln" title="Kamera wechseln (C)"><svg viewBox="0 0 24 24"><path d="M4 7h4l1.6-2h4.8L16 7h4v12H4z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+    <button id="bsnd" aria-label="Ton" title="Ton (M)"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.6L12 18.5v-13L7.600 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+    <button id="bpause" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3.200"/></svg></button>
+  </div>
+  <div id="rear"><span>Rückfahrkamera</span></div>
+  <p id="toast" role="status"></p>
+  <div id="gauge"><i id="gear">P</i><span><b id="kmh">0</b> km/h</span><em id="near"></em></div>
+  <div id="touch">
+    <div id="wheel" aria-label="Lenkrad"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="84"/><path d="M20 92h62a20 20 0 0 1 36 0h62M100 118v64"/><circle class="hub" cx="100" cy="102" r="20"/><path class="tick" d="M100 6v20"/></svg></div>
+    <div id="pedals"><button id="prev"><svg viewBox="0 0 24 24"><path d="M12 5v13M6 12.500l6 6 6-6"/></svg>Zurück</button><button id="pgas"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11.500l6-6 6 6"/></svg>Vor</button></div>
+  </div>
+</div>
+
+<main id="menu">
+  <header><span class="psign" aria-hidden="true">P</span><div><h1>Millimeterarbeit</h1><p>Park das Cabrio ein, ohne etwas zu berühren. Drei Leben pro Level.</p></div></header>
+  <button id="play" class="big" disabled>Lädt …</button>
+  <nav id="levels" aria-label="Level auswählen"></nav>
+  <dl id="keys">
+    <div><dt>W S oder ↑ ↓</dt><dd>vor und zurück</dd></div><div><dt>A D oder ← →</dt><dd>lenken</dd></div>
+    <div><dt>Leertaste</dt><dd>bremsen</dd></div><div><dt>C</dt><dd>Kamera wechseln</dd></div>
+  </dl>
+  <p id="tkeys">Links das Lenkrad drehen, rechts vor und zurück. Wischen dreht die Kamera.</p>
+  <button id="unlock" class="link">Alle Level freischalten</button>
+</main>
+
+<section id="card" role="dialog" aria-modal="true" aria-labelledby="ctitle">
+  <h2 id="ctitle"></h2><div id="cstars"></div><p id="ctext"></p>
+  <div id="cbtn"></div>
+</section>
+
+<script src="three.min.js"></script>
+<script src="sim.js"></script>
+<script src="models.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
