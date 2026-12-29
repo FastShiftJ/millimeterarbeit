@@ -55,7 +55,7 @@ const MODELS = (() => {
   }
   const BOX = new T.BoxGeometry(1, 1, 1), CYL = new T.CylinderGeometry(1, 1, 1, 20), SPH = new T.SphereGeometry(1, 18, 12);
   const CONE = new T.CylinderGeometry(0.16, 1, 1, 18), ICO = new T.IcosahedronGeometry(1, 2), QUAD = new T.PlaneGeometry(1, 1).rotateX(-PI / 2);
-  const CAP = new T.CapsuleGeometry(1, 1, 5, 14), RING = new T.TorusGeometry(1, 0.1, 8, 28);
+  const BALL = new T.SphereGeometry(1, 10, 6), LUMP = new T.IcosahedronGeometry(1, 1), CAP = new T.CapsuleGeometry(1, 1, 5, 14), RING = new T.TorusGeometry(1, 0.1, 8, 28);
   { // Laub leicht verbeulen
     const p = ICO.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.09 * Math.sin(x * 7 + y * 5) * Math.cos(z * 6 - y * 4); p.setXYZ(i, x * k, y * k, z * k); }
@@ -105,7 +105,7 @@ const MODELS = (() => {
     const s = SPEC[k], L = s.l / 2 - 0.05, W = s.w / 2 - 0.05, top = curve(s.top), arch = s.r + 0.075;
     const sill = (x) => { const d = Math.min(Math.abs(x - s.ax), Math.abs(x + s.ax)); return d < arch ? Math.max(0.22, s.r + Math.sqrt(arch * arch - d * d)) : 0.22; };
     const wid = (x) => W * (1 - 0.13 * Math.pow(Math.abs(x) / L, 7));
-    const xs = [...range(-L, L, 84)];
+    const xs = [...range(-L, L, k === 'p' ? 84 : 50)];
     const body = loft(xs, (x) => {
       const w = wid(x), a = sill(x), t = Math.max(a + 0.06, top(x) - 0.05 * Math.pow(Math.abs(x) / L, 12));
       return [[0.9, 0], [0.975, 0.1], [1, 0.3], [0.995, 0.62], [0.97, 0.84], [0.92, 0.95], [0.8, 1], [0.4, 1.012], [0, 1.016]].map(([z, y]) => [z * w, lerp(a, t, y)]);
@@ -113,7 +113,7 @@ const MODELS = (() => {
     let cab = null;
     if (s.cab) {
       const [b, f] = s.cab, H = s.roof;
-      cab = loft(range(b, f, 46), (x) => {
+      cab = loft(range(b, f, 28), (x) => {
         const base = top(x) - 0.03, up = smooth((f - x) / s.ws) * smooth((x - b) / s.rs + 0.08), t = Math.max(base + 0.01, lerp(base, H, Math.min(1, up)));
         const w0 = wid(x) * 0.95, w1 = lerp(w0, W * (k === 'v' ? 0.86 : 0.76), Math.min(1, up));
         return [[w0, base], [lerp(w0, w1, 0.88), lerp(base, t, 0.86)], [w1 * 0.93, lerp(base, t, 0.98)], [w1 * 0.5, t + 0.012 * up], [0, t + 0.018 * up]];
@@ -142,9 +142,9 @@ const MODELS = (() => {
     // Front und Heck
     const hy = top(L) - 0.1, ry = top(-L) - 0.2, lit = opt.lit;
     for (const z of [-1, 1]) {
-      B.add(SPH, lit ? 'glow' : 'metal', lit ? '#fff6dc' : '#eef3f7', L - 0.09, hy, z * (W - 0.27), 0, z * -0.35, 0, 0.1, 0.075, 0.17);
+      B.add(BALL, lit ? 'glow' : 'metal', lit ? '#fff6dc' : '#eef3f7', L - 0.09, hy, z * (W - 0.27), 0, z * -0.35, 0, 0.1, 0.075, 0.17);
       B.box(lit ? 'glow' : 'paint', lit ? '#ff3b2e' : '#b3161b', 0.05, k === 'v' ? 0.36 : 0.13, k === 'v' ? 0.13 : 0.32, -L - 0.005, ry, z * (W - 0.3));
-      B.add(SPH, 'paint', color, k === 'v' ? 1.42 : s.cab ? s.cab[1] - 0.28 : 0.5, top(0.6) + 0.1, z * (s.w / 2 - 0.07), 0, 0, 0, 0.07, 0.07, 0.085);
+      B.add(BALL, 'paint', color, k === 'v' ? 1.42 : s.cab ? s.cab[1] - 0.28 : 0.5, top(0.6) + 0.1, z * (s.w / 2 - 0.07), 0, 0, 0, 0.07, 0.07, 0.085);
       if (cab || k === 'p') B.box('metal', '#d6dade', 0.16, 0.025, 0.03, k === 'v' ? 0.95 : -0.1, 0.76, z * (W + 0.002));
     }
     B.box('matte', '#1b1d20', 0.05, 0.12, W * 1.05, L - 0.002, hy - 0.16, 0);
@@ -242,8 +242,9 @@ const MODELS = (() => {
   }
 
   /* ---------- Hindernisse (lokal: x = Länge, z = Breite) ---------- */
-  const TALL = new Set(['container', 'pillar', 'wall']);
-  const HEIGHT = { pillar: 2.6, wall: 2.0 };
+  const TALL = new Set(['container', 'pillar', 'wall', 'garage', 'stall']);
+  const HEIGHT = { pillar: 2.6, wall: 2.0, garage: 2.7, stall: 2.7 };
+  const grid = (l, w, s, f) => { const a = Math.max(1, Math.round(l / s)), b = Math.max(1, Math.round(w / s)); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) f(-l / 2 + ((i + 0.5) * l) / a, -w / 2 + ((j + 0.5) * w) / b, l / a, w / b, i, j); };
   function prop(B, o) {
     const { l, w } = o;
     switch (o.t) {
@@ -253,7 +254,8 @@ const MODELS = (() => {
       case 'hedge': {
         const n = Math.max(2, Math.round(l / 0.6));
         B.box('matte', '#35602f', l, 0.72, w * 0.82, 0, 0.42, 0);
-        for (let i = 0; i < n; i++) B.add(ICO, 'matte', ['#3f7237', '#47803d', '#39692f'][i % 3], -l / 2 + (i + 0.5) * (l / n), 0.62 + 0.05 * Math.sin(i * 2.4), 0, 0, i, 0, (l / n) * 0.55, 0.34, w * 0.49); break;
+        if (w < 1) for (let i = 0; i < n; i++) B.add(ICO, 'matte', ['#3f7237', '#47803d', '#39692f'][i % 3], -l / 2 + (i + 0.5) * (l / n), 0.62 + 0.05 * Math.sin(i * 2.4), 0, 0, i, 0, (l / n) * 0.55, 0.34, w * 0.49);
+        else grid(l, w, 0.95, (x, z, a, b, i, j) => B.add(LUMP, 'matte', ['#3f7237', '#47803d', '#39692f'][(i + j * 2) % 3], x, 0.66 + 0.06 * Math.sin(i * 2.4 + j), z, 0, i + j, 0, a * 0.5, 0.4, b * 0.5)); break;
       }
       case 'cone':
         B.box('matte', '#23262a', 0.36, 0.05, 0.36, 0, 0.025, 0); B.add(CONE, 'matte', '#f0531c', 0, 0.35, 0, 0, 0, 0, 0.14, 0.62, 0.14); B.add(CYL, 'matte', '#ffffff', 0, 0.4, 0, 0, 0, 0, 0.092, 0.1, 0.092); break;
@@ -279,6 +281,29 @@ const MODELS = (() => {
       case 'planter':
         B.box('matte', '#a9a39a', l, 0.46, w, 0, 0.23, 0); B.box('matte', '#4b3829', l - 0.16, 0.04, w - 0.16, 0, 0.47, 0);
         for (let i = 0; i < Math.round(l / 0.55); i++) { const x = -l / 2 + 0.4 + i * 0.55; B.add(ICO, 'matte', i % 2 ? '#4a8240' : '#3f7237', x, 0.68, 0.12 * Math.sin(i * 3), 0, i, 0, 0.36, 0.33, w * 0.36); for (let q = 0; q < 3; q++) B.add(SPH, 'matte', ['#e85d75', '#ffd23f', '#ffffff'][(i + q) % 3], x + 0.2 * Math.cos(q * 2 + i), 0.95, 0.25 * Math.sin(q * 2.3 + i), 0, 0, 0, 0.06, 0.05, 0.06); } break;
+      case 'garage': {
+        const n = Math.max(1, Math.round(l / 2.9)), g = l / n; B.box('matte', '#d8cdb9', l, 2.4, w, 0, 1.2, 0); B.box('matte', '#5b5f64', l, 0.16, w, 0, 2.48, 0); B.box('matte', '#8f8677', l, 0.25, w, 0, 0.13, 0);
+        if (l > 1.8) for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const c = ['#4d6f8c', '#8a4b3c', '#5d7a5a', '#b9bec2'][(i + Math.abs(Math.round(o.x)) + s + 1) % 4], x = -l / 2 + (i + 0.5) * g; B.box('matte', c, g * 0.82, 1.95, 0.02, x, 1.02, s * w / 2); for (const y of [0.5, 1, 1.5]) B.box('matte', '#2b2e33', g * 0.82, 0.025, 0.03, x, y, s * w / 2); }
+        break;
+      }
+      case 'stall': {
+        const c = ['#c8322f', '#2d6da8', '#d98a24', '#3e8453'][Math.abs(Math.round(o.x + o.z)) % 4], n = Math.max(2, Math.round(l / 0.5));
+        B.box('matte', '#8a6440', l, 0.85, w, 0, 0.45, 0); B.box('matte', '#a87d52', l, 0.07, w, 0, 0.9, 0);
+        for (const x of [-1, 1]) for (const z of [-1, 1]) B.box('matte', '#6b4a2f', 0.09, 2.2, 0.09, x * (l / 2 - 0.06), 1.1, z * (w / 2 - 0.06));
+        for (let i = 0; i < n; i++) for (const s of [-1, 1]) B.box('matte', i % 2 ? '#f6f1e6' : c, l / n, 0.05, w * 0.53, -l / 2 + (i + 0.5) * (l / n), 2.4, s * w * 0.245, 0, 0, s * 0.28);
+        grid(l - 0.3, w - 0.3, 0.62, (x, z, a, b, i, j) => { if (Math.abs(x) > l / 2 - 0.9 || Math.abs(z) > w / 2 - 0.9) for (let q = 0; q < 2; q++) B.add(LUMP, 'matte', ['#d8402f', '#f0b429', '#6fa53a', '#e2762b', '#8d4aa0'][(i * 2 + j) % 5], x + (q - 0.5) * a * 0.45, 1.0, z, 0, q, 0, a * 0.23, 0.13, b * 0.3); });
+        if (o.lit) for (let i = 0; i <= n; i++) for (const s of [-1, 1]) B.add(LUMP, 'glow', i % 2 ? '#ffd98a' : '#fff1c9', -l / 2 + (i * l) / n, 2.16, s * w * 0.49, 0, 0, 0, 0.05, 0.07, 0.05);
+        break;
+      }
+      case 'bale':
+        B.box('matte', '#b98f3f', l - 0.1, 0.9, w - 0.1, 0, 0.5, 0);
+        grid(l, w, 1.25, (x, z, a, b, i, j) => { const c = ['#dcb35a', '#d2a64c', '#e4bd68'][(i + j) % 3]; B.box('matte', c, a - 0.04, 0.72, b - 0.04, x, 0.38, z); B.box('matte', c, a - 0.08, 0.6, b - 0.08, x, 1.05, z); for (const e of [-0.28, 0.28]) B.box('matte', '#8a5a2c', 0.03, 0.73, b - 0.03, x + e * a, 0.38, z); }); break;
+      case 'crate':
+        grid(l, w, 1.3, (x, z, a, b, i, j) => { const h = (i * 7 + j * 3 + Math.abs(Math.round(o.x))) % 4 ? 1 : 2; for (let y = 0; y < h; y++) { const s = 1 - y * 0.12; B.box('matte', ['#b98b54', '#a97a45', '#c79a62'][(i + j + y) % 3], (a - 0.05) * s, 0.85, (b - 0.05) * s, x, 0.45 + y * 0.87, z); for (const e of [0.12, 0.78]) B.box('matte', '#8a6236', (a - 0.02) * s, 0.1, (b - 0.02) * s, x, e + y * 0.87, z); } }); break;
+      case 'snow': case 'rock': {
+        const C = o.t === 'snow' ? ['#f6f9fc', '#e6eef5', '#ffffff'] : ['#a9825c', '#96714e', '#b98f66']; B.box('matte', C[1], l - 0.2, 0.5, w - 0.2, 0, 0.25, 0);
+        grid(l, w, 1.35, (x, z, a, b, i, j) => B.add(o.t === 'snow' ? ICO : LUMP, 'matte', C[(i + j) % 3], x, 0.35, z, 0, i * 2 + j, 0, Math.min(a, b) * 0.5, 0.55 + 0.45 * Math.abs(Math.sin(i * 2.1 + j * 1.3 + o.x)), Math.min(a, b) * 0.5)); break;
+      }
       case 'trolley':
         for (let i = 0; i < 9; i++) { const x = -l / 2 + 0.45 + i * 0.4; for (const z of [-0.26, 0.26]) B.box('metal', '#c7ccd1', 0.5, 0.36, 0.03, x, 0.72, z, 0, 0.06); B.box('metal', '#c7ccd1', 0.03, 0.36, 0.52, x + 0.26, 0.72, 0); B.box('matte', '#0f6bb8', 0.05, 0.05, 0.6, x - 0.32, 1.0, 0); B.box('metal', '#9aa0a6', 0.5, 0.04, 0.4, x, 0.25, 0); }
         for (const z of [-1, 1]) { B.box('metal', '#8a9097', l, 0.06, 0.06, 0, 0.95, z * (w / 2 - 0.04)); for (const x of [-1, 1]) B.box('metal', '#8a9097', 0.06, 0.95, 0.06, x * (l / 2 - 0.05), 0.48, z * (w / 2 - 0.04)); } break;
@@ -298,7 +323,7 @@ const MODELS = (() => {
   function canvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }
   const texCache = {};
   const memo = (k, f) => texCache[k] || (texCache[k] = f());
-  const GROUND = { lot: ['#5d6166', 34], street: ['#54585d', 34], dirt: ['#a78a68', 40], garage: ['#74797e', 18], dock: ['#7d8285', 26], yard: ['#6c625b', 30] };
+  const GROUND = { lot: ['#5d6166', 34], street: ['#54585d', 34], dirt: ['#a78a68', 40], garage: ['#74797e', 18], dock: ['#7d8285', 26], yard: ['#6c625b', 30], snow: ['#dfe7ee', 12], sand: ['#d3ab74', 26] };
   const ground = (k) => memo('g' + k, () => {
     const [c, n] = GROUND[k];
     const t = canvas(512, 512, (x) => {
@@ -307,7 +332,7 @@ const MODELS = (() => {
       if (k === 'yard') { x.strokeStyle = 'rgba(30,24,20,.5)'; x.lineWidth = 3; for (let y = 0; y < 16; y++) for (let i = 0; i < 9; i++) x.strokeRect(i * 64 - (y % 2) * 32, y * 32, 64, 32); }
       if (k === 'dock' || k === 'garage') { x.strokeStyle = 'rgba(20,24,28,.4)'; x.lineWidth = 3; x.strokeRect(0, 0, 512, 512); }
       if (k !== 'yard') for (let i = 0; i < 9; i++) { x.fillStyle = `rgba(20,20,22,${0.03 + Math.random() * 0.05})`; x.beginPath(); x.ellipse(Math.random() * 512, Math.random() * 512, 14 + Math.random() * 44, 10 + Math.random() * 26, Math.random() * 3, 0, 7); x.fill(); }
-      if (k === 'dirt') { x.strokeStyle = 'rgba(70,50,34,.18)'; x.lineWidth = 12; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(0, 60 + i * 95); x.bezierCurveTo(170, 20 + i * 95, 340, 110 + i * 95, 512, 60 + i * 95); x.stroke(); } }
+      if (k === 'dirt' || k === 'snow' || k === 'sand') { x.strokeStyle = 'rgba(70,50,34,.18)'; x.lineWidth = 12; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(0, 60 + i * 95); x.bezierCurveTo(170, 20 + i * 95, 340, 110 + i * 95, 512, 60 + i * 95); x.stroke(); } }
     });
     t.wrapS = t.wrapT = T.RepeatWrapping; return t;
   });
@@ -344,7 +369,9 @@ const MODELS = (() => {
     g.position.set(x, 0, z); g.rotation.y = ry; return g;
   }
   const prism = () => memo('prism', () => { const s = new T.Shape(); s.moveTo(-0.5, 0); s.lineTo(0.5, 0); s.lineTo(0, 1); s.closePath(); return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(PI / 2); });
-  function tree(s, i) {
+  function tree(s, i, kind) {
+    if (kind === 'cactus') { const B = new Batch(), c = '#5f8a4a'; B.add(CAP, 'matte', c, 0, 1.2, 0, 0, 0, 0, 0.26, 0.85, 0.26); for (const e of [-1, 1]) { B.add(CAP, 'matte', c, e * 0.42, 1.2 + e * 0.2, 0, 0, 0, PI / 2, 0.14, 0.22, 0.14); B.add(CAP, 'matte', c, e * 0.66, 1.65 + e * 0.2, 0, 0, 0, 0, 0.14, 0.34, 0.14); } return B.build(); }
+    if (kind === 'fir' || kind === 'xmas') { const B = new Batch(); B.add(CYL, 'matte', '#5a4030', 0, 0.5, 0, 0, 0, 0, 0.14, 1, 0.14); for (let k = 0; k < 4; k++) { const r = 1.35 - k * 0.3; B.add(CONE, 'matte', '#2f5d48', 0, 1.35 + k * 0.85, 0, 0, k, 0, r, 1.25, r); B.add(CONE, 'matte', '#f4f8fb', 0, 1.55 + k * 0.85, 0, 0, k, 0, r * 0.72, 0.95, r * 0.72); if (kind === 'xmas') for (let q = 0; q < 6; q++) B.add(LUMP, 'glow', q % 2 ? '#ffd98a' : '#ff6a5a', Math.cos(q + k) * r * 0.93, 0.92 + k * 0.85, Math.sin(q + k) * r * 0.93, 0, 0, 0, 0.07, 0.07, 0.07); } const g = B.build(); g.scale.setScalar(s); return g; }
     const B = new Batch(), c = i % 4 === 3 ? ['#c98a35', '#d9a144', '#b87328'] : ['#4c8a3f', '#5b9c49', '#3f7636'];
     B.add(CYL, 'matte', '#6b4a33', 0, 1.1, 0, 0, 0, 0, 0.14, 2.2, 0.14);
     [[0, 3.1, 0, 1.25], [0.75, 2.75, 0.3, 0.85], [-0.7, 2.8, -0.25, 0.9], [0.1, 2.7, -0.75, 0.8], [-0.1, 3.9, 0.15, 0.85]].forEach(([x, y, z, r], k) => B.add(ICO, 'matte', c[k % 3], x, y, z, k, i, 0, r, r * 0.9, r));

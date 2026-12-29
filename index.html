@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Millimeterarbeit</title>
-<meta name="claude:search" content="Ein 3D-Einparkspiel in der Verfolgerperspektive auf Deutsch. Man steuert einen Fahrer im roten Cabrio und parkt in zehn immer engeren Lücken, ohne etwas zu berühren. Pro Level gibt es drei Leben. Mit Rückfahrkamera, Tastatur- und Touch-Steuerung. Auch: Parkspiel, Parking Game, Autospiel.">
+<meta name="claude:search" content="Ein 3D-Einparkspiel in der Verfolgerperspektive auf Deutsch. Man steuert einen Fahrer im roten Cabrio und parkt in 40 immer längeren und engeren Leveln ein, ohne etwas zu berühren. Pro Level gibt es drei Leben. Mit Rückfahrkamera, Tastatur- und Touch-Steuerung. Auch: Parkspiel, Parking Game, Autospiel.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="game.css">
@@ -32,8 +32,9 @@
 </div>
 
 <main id="menu">
-  <header><span class="psign" aria-hidden="true">P</span><div><h1>Millimeterarbeit</h1><p>Park das Cabrio ein, ohne etwas zu berühren. Drei Leben pro Level.</p></div></header>
+  <header><span class="psign" aria-hidden="true">P</span><div><h1>Millimeterarbeit</h1><p>Park das Cabrio ein, ohne etwas zu berühren. 40 Level, je drei Leben.</p></div></header>
   <button id="play" class="big" disabled>Lädt …</button>
+  <div id="tabs" role="group" aria-label="Kapitel"></div>
   <nav id="levels" aria-label="Level auswählen"></nav>
   <dl id="keys">
     <div><dt>W S oder ↑ ↓</dt><dd>vor und zurück</dd></div><div><dt>A D oder ← →</dt><dd>lenken</dd></div>
@@ -50,6 +51,7 @@
 
 <script src="three.min.js"></script>
 <script src="sim.js"></script>
+<script src="levels.js"></script>
 <script src="models.js"></script>
 <script src="game.js"></script>
 </body>

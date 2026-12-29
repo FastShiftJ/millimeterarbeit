@@ -150,7 +150,7 @@
     const bx = 10.3, bz = 5.2;
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) cone(L, bx + s * 1.52, bz - 2.3 + i * 1.5);
     line(L, bx - 1.3, bz, 5, S, 0.11, '#ffd23f'); line(L, bx + 1.3, bz, 5, S, 0.11, '#ffd23f');
-    add(L, { name: 'Baustelle', hint: 'Slalom durch die Absperrungen, dann zwischen die Kegel.', theme: 'morning', ground: 'dirt', area: A, start: { x: -11.6, z: 5.6, a: N }, bay: { x: bx, z: bz, a: S, w: 2.6, l: 5 } });
+    add(L, { name: 'Baustelle', crane: 1, hint: 'Slalom durch die Absperrungen, dann zwischen die Kegel.', theme: 'morning', ground: 'dirt', area: A, start: { x: -11.6, z: 5.6, a: N }, bay: { x: bx, z: bz, a: S, w: 2.6, l: 5 } });
   }
   { // 7
     const L = mk(71), A = [-13.5, -12, 13.5, 9.6];
@@ -202,7 +202,7 @@
     add(L, { name: 'Hinterhof bei Nacht', hint: 'Durch das Tor, dann rückwärts neben die Mauer. Links und rechts bleibt fast nichts.', theme: 'night', ground: 'yard', area: A, start: { x: -5.2, z: 11.6, a: N }, bay: { x: T, z: -5.35, a: S, w, l: 4.9, dir: 1 } });
   }
 
-  const api = { CAR, LEVELS, TYPES, step, move, corners, hit, gap, parked, local, clamp, toward };
+  const api = { CAR, LEVELS, TYPES, step, move, corners, hit, gap, parked, local, clamp, toward, kit: { mk, box, car, line, fence, add, rnd } };
   root.SIM = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

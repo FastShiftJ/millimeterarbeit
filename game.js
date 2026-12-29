@@ -8,6 +8,7 @@
   /* ---------- Spielstand ---------- */
   const KEY = 'millimeterarbeit-1';
   const save = Object.assign({ open: 1, best: {}, mute: false, cam: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+  if (save.open < LEVELS.length) for (const i in save.best) save.open = Math.max(save.open, Math.min(LEVELS.length, +i + 2)); // ältere Spielstände kannten nur 10 Level
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} };
 
   /* ---------- Renderer ---------- */
@@ -31,6 +32,10 @@
     sunset: { top: '#4a4f93', hor: '#ff9d64', sun: '#ff9a55', si: 3.6, pos: [-26, 12, 9], hs: '#d3c3d6', hg: '#94786a', hi: 1.9, ex: 1.08, land: '#6f7a45', walk: '#a8968a', fog: [50, 180], lamps: 1, night: 0.9 },
     harbor: { top: '#5f8fa0', hor: '#dbe9e6', sun: '#fff4e0', si: 2.6, pos: [16, 24, 12], hs: '#d7e8ea', hg: '#7d8788', hi: 1.3, ex: 0.95, land: '#8b9294', walk: '#8b9294', fog: [60, 220] },
     garage: { top: '#15181c', hor: '#23282e', sun: '#eaf2ff', si: 1.5, pos: [3, 26, 4], hs: '#dfe9f2', hg: '#6b6f73', hi: 1.15, ex: 0.98, land: '#4b5055', walk: '#4b5055', fog: [26, 62], dark: 1 },
+    snow: { top: '#86aed0', hor: '#eaf1f6', sun: '#fff0dc', si: 2.5, pos: [-16, 22, 12], hs: '#dfeaf5', hg: '#aab6c4', hi: 1.1, ex: 0.88, land: '#e8eef3', walk: '#d5dde4', fog: [45, 170], tree: 'fir', flakes: 1 },
+    xmas: { top: '#0a1130', hor: '#33406f', sun: '#b9caff', si: 1.0, pos: [12, 22, 10], hs: '#7d93cc', hg: '#4a4658', hi: 0.95, ex: 1.05, land: '#8593b4', walk: '#7a87a6', fog: [40, 140], lamps: 1, night: 1.3, dark: 1, tree: 'xmas', flakes: 1 },
+    mist: { top: '#b4bec4', hor: '#c2cace', sun: '#ffffff', si: 0.9, pos: [-10, 26, 10], hs: '#dde5e8', hg: '#8f9590', hi: 1.7, ex: 0.92, land: '#8b9a7f', walk: '#a9aca6', fog: [7, 27] },
+    desert: { top: '#3c8fd4', hor: '#ffe2b4', sun: '#ffe9c2', si: 3.8, pos: [-18, 20, 12], hs: '#e8e2d2', hg: '#b08a58', hi: 1.05, ex: 0.92, land: '#d3a86c', walk: '#cda168', fog: [70, 230], tree: 'cactus' },
     night: { top: '#050a1c', hor: '#23305c', sun: '#9db8ff', si: 0.85, pos: [12, 22, 10], hs: '#5a73b8', hg: '#2f2a35', hi: 0.8, ex: 1.12, land: '#2c3440', walk: '#5b5660', fog: [40, 150], lamps: 1, night: 1.3, dark: 1 },
   };
   const sky = new T.Mesh(new T.SphereGeometry(380, 24, 16), new T.MeshBasicMaterial({ side: T.BackSide, fog: false, toneMapped: false, depthWrite: false })); scene.add(sky);
@@ -69,14 +74,14 @@
   }
 
   /* ---------- Welt je Level ---------- */
-  let world = null, L = null, li = 0, occ = [], movers = [], bayM = null, theme = null;
+  let big = false, flakes = null, world = null, L = null, li = 0, occ = [], movers = [], bayM = null, theme = null;
   const owned = new Set([QUAD]);
   function clearWorld() { if (!world) return; scene.remove(world); world.traverse((o) => { if (o.geometry && !owned.has(o.geometry)) o.geometry.dispose(); }); world = null; }
   function buildWorld(i) {
-    clearWorld(); L = LEVELS[i]; li = i; occ = []; movers = []; world = new T.Group(); scene.add(world);
+    clearWorld(); L = LEVELS[i]; li = i; occ = []; movers = []; flakes = null; world = new T.Group(); scene.add(world);
     const t = (theme = setTheme(L.theme)), A = L.area, cx = (A[0] + A[2]) / 2, cz = (A[1] + A[3]) / 2, street = L.ground === 'street';
     sun.position.set(cx + t.pos[0], t.pos[1], cz + t.pos[2]); sun.target.position.set(cx, 0, cz);
-    const R = Math.max(A[2] - A[0], A[3] - A[1]) / 2 + 9, sc = sun.shadow.camera; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix();
+    big = Math.max(A[2] - A[0], A[3] - A[1]) > 36; const R = big ? 25 : Math.max(A[2] - A[0], A[3] - A[1]) / 2 + 9, sc = sun.shadow.camera; sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix();
     const slab = (x0, z0, x1, z1, y, kind) => {
       const g = new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-PI / 2), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (x1 - x0) / 7, uv.getY(k) * (z1 - z0) / 7);
       const m = new T.Mesh(g, kind[0] === '#' ? new T.MeshStandardMaterial({ color: kind, roughness: 1 }) : new T.MeshStandardMaterial({ map: ground(kind), roughness: kind === 'garage' ? 0.55 : 0.93, envMapIntensity: 0.5 }));
@@ -84,24 +89,25 @@
     };
     slab(-200, -200, 200, 200, -0.06, t.land);
     if (street) { slab(-90, -40, 90, 40, -0.03, t.walk); slab(-90, L.side ? -4.35 : A[1], 90, 4.35, 0, 'street'); if (L.side) slab(L.side[0], -60, L.side[1], -4.3, 0, 'street'); }
-    else if (L.ground === 'garage') slab(-46, -44, 46, 42, 0, 'garage');
-    else { slab(A[0] - 7, A[1] - 7, A[2] + 7, A[3] + 7, -0.03, t.walk); slab(A[0] - 0.3, A[1] - 0.3, A[2] + 0.3, A[3] + 0.3, 0, L.ground); if (L.ground === 'dock') slab(-46, -34, 46, 40, -0.02, 'dock'); }
+    else if (L.ground === 'garage') slab(A[0] - 34, A[1] - 32, A[2] + 34, A[3] + 32, 0, 'garage');
+    else { slab(A[0] - 7, A[1] - 7, A[2] + 7, A[3] + 7, -0.03, t.walk); slab(A[0] - 0.3, A[1] - 0.3, A[2] + 0.3, A[3] + 0.3, 0, L.ground); if (L.ground === 'dock') L.theme === 'harbor' && slab(A[0] - 32, A[1] - 24, A[2] + 32, A[3] + 30, -0.02, 'dock'); }
 
     // Hindernisse und Markierungen
-    const B = new Batch(), low = B;
+    const B = new Batch(), cells = {}, cell = (o) => (cells[Math.floor(o.x / 15) + ',' + Math.floor(o.z / 15)] ||= new Batch()); // Kacheln, damit nur Sichtbares gezeichnet wird
     for (const o of L.ob) {
-      if (MODELS.TALL.has(o.t)) { const b = new Batch(); b.at(o.x, 0, o.z, -o.a); prop(b, o); addOcc(b.build(), o, 0, o.t === 'container' ? 2.6 * o.n : MODELS.HEIGHT[o.t]); }
-      else { low.at(o.x, 0, o.z, -o.a); prop(low, o); }
+      if (MODELS.TALL.has(o.t)) { const b = new Batch(); b.at(o.x, 0, o.z, -o.a); prop(b, { ...o, lit: !!t.lamps }); addOcc(b.build(), o, 0, o.t === 'container' ? 2.6 * o.n : MODELS.HEIGHT[o.t]); }
+      else { const b = cell(o); b.at(o.x, 0, o.z, -o.a); prop(b, o); }
     }
     for (const l of L.lines) { B.at(l.x, 0.012, l.z, -l.a); B.add(QUAD, 'mark', l.c, 0, 0, 0, 0, 0, 0, l.l, 1, l.w); }
     if (street) { // Bäume und Laternen an der Straße
       for (let x = -50; x <= 50; x += 11) for (const z of [L.side ? -6.6 : A[1] - 2.3, 6.9]) if (!(L.side && z < 0 && x > L.side[0] - 3 && x < L.side[1] + 3)) putTree(x + 3, z, 1, x + z);
     }
-    B.at(0, 0, 0); world.add(B.build());
+    B.at(0, 0, 0); world.add(B.build()); for (const k in cells) world.add(cells[k].build());
     surroundings(t, A, cx, cz, street);
 
     // Bewegliche Hindernisse
     for (const m of L.movers) {
+      if (m.t === 'boom') { movers.push(boom(m)); continue; }
       const b = new Batch(); prop(b, { ...m, lit: !!t.lamps }); const g = b.build(); world.add(g);
       const len = Math.hypot(m.path[1][0] - m.path[0][0], m.path[1][1] - m.path[0][1]);
       movers.push({ ...m, g, len, s: m.at || 0, dir: 1, vel: 0, rest: 0, stuck: 0, mover: true, a: m.a, x: 0, z: 0 });
@@ -119,28 +125,50 @@
     world.add(G); bayM = { fill, edge, pin };
     scene.updateMatrixWorld(true); sun.shadow.needsUpdate = true;
   }
+  function boom(m) {
+    const g = new T.Group(), P = new Batch(), arm = new Batch(), n = Math.round(m.l / 0.55), e = m.l / 2;
+    P.box('matte', '#4a4f55', 0.3, 1.05, 0.34, -e - 0.02, 0.53, 0); P.box('matte', '#f0a818', 0.32, 0.18, 0.36, -e - 0.02, 1.0, 0);
+    for (let i = 0; i < n; i++) arm.box('matte', i % 2 ? '#f6f6f2' : '#d8232a', m.l / n, 0.13, 0.07, (i + 0.5) * (m.l / n), 0, 0); arm.add(new T.SphereGeometry(1, 8, 6), 'glow', '#ff3b2e', m.l * 0.5, 0.12, 0, 0, 0, 0, 0.07, 0.07, 0.07);
+    const A = arm.build(); A.position.set(-e, 0.95, 0); g.add(P.build(), A); g.position.set(m.x, 0, m.z); g.rotation.y = -m.a; world.add(g);
+    return { ...m, g, arm: A, s: 0, phase: 'open', clk: m.at, mover: true, solid: false, stuck: 0 };
+  }
+  function stepBoom(m, dt) {
+    const near = dt && SIM.hit({ x: m.x, z: m.z, a: m.a, l: m.l, w: 5.4 }, me2()); m.clk += dt;
+    if (m.phase === 'open') { if (m.clk > m.open && !near) m.phase = 'closing'; }
+    else if (m.phase === 'closing') { if (near && m.s < 0.4) m.phase = 'opening'; else { m.s += dt / 1.1; if (m.s >= 1) { m.s = 1; m.phase = 'shut'; m.clk = 0; } } }
+    else if (m.phase === 'shut') { if (m.clk > m.shut) m.phase = 'opening'; }
+    else { m.s -= dt / 0.9; if (m.s <= 0) { m.s = 0; m.phase = 'open'; m.clk = 0; } }
+    m.solid = m.s > 0.4; m.arm.rotation.z = (1 - m.s) * 1.4;
+  }
   function addOcc(g, o, lo, hi) { if (!g.parent) { world.add(g); } const parts = []; g.traverse((m) => m.isMesh && m.material !== MODELS.CLOUD && parts.push([m, m.material])); occ.push({ parts, box: { x: o.x, z: o.z, a: o.a, l: o.l + 0.1, w: o.w + 0.1 }, lo, hi: hi + 0.1, on: false }); }
-  function putTree(x, z, s, i) { const g = tree(s * (0.9 + 0.2 * Math.abs(Math.sin(i * 1.7))), Math.abs(Math.round(i))); g.position.set(x, 0, z); g.rotation.y = i; world.add(g); addOcc(g, { x, z, a: 0, l: 2.6, w: 2.6 }, 1.7, 4.9); }
+  function putTree(x, z, s, i) { const g = tree(s * (0.9 + 0.2 * Math.abs(Math.sin(i * 1.7))), Math.abs(Math.round(i)), theme.tree); g.position.set(x, 0, z); g.rotation.y = i; world.add(g); addOcc(g, { x, z, a: 0, l: 2.6, w: 2.6 }, 1.7, 4.9); }
   function putHouse(x, z, l, d, f, i, ry, night, sign) { const g = building(x, z, l, d, f, i, ry, night, sign); world.add(g); addOcc(g, { x, z, a: -ry, l, w: d }, 0, f * 3 + 2.6); }
   function surroundings(t, A, cx, cz, street) {
     let n = 1; const r = () => ((n = (n * 48271 + li * 7919 + 13) % 2147483647) / 2147483647), nt = t.night || 0;
     if (L.theme === 'garage') {
       const B = new Batch();
-      for (let x = -40; x <= 40; x += 10) for (let z = -38; z <= 38; z += 9) if (x < A[0] - 1 || x > A[2] + 1 || z < A[1] - 1 || z > A[3] + 1) { B.at(x, 0, z); prop(B, { t: 'pillar', l: 0.6, w: 0.6 }); }
-      for (let x = -30; x <= 30; x += 12) for (let z = -27; z <= 27; z += 9) { B.at(x, 0, z); B.box('glow', '#f4f9ff', 4.4, 0.08, 0.28, 0, 8.4, 0); B.box('matte', '#3a4047', 4.6, 0.12, 0.44, 0, 8.52, 0); }
-      for (const s of [-1, 1]) for (let i = 0; i < 9; i++) if (r() < 0.75) { B.at(-24 + i * 6, 0, s < 0 ? -21 : 19, PI / 2); prop(B, { t: 'car', k: 'hsuv'[Math.floor(r() * 4)], c: ['#8d99a6', '#2f6db5', '#e9ecef', '#5b4a8a'][i % 4] }); }
+      const x0 = A[0] - 26, x1 = A[2] + 26, z0 = A[1] - 26, z1 = A[3] + 28;
+      for (let x = x0; x <= x1; x += 10) for (let z = z0; z <= z1; z += 9) if (x < A[0] - 1 || x > A[2] + 1 || z < A[1] - 1 || z > A[3] + 1) { B.at(x, 0, z); prop(B, { t: 'pillar', l: 0.6, w: 0.6 }); }
+      for (let x = x0; x <= x1; x += 12) for (let z = z0; z <= z1; z += 9) { B.at(x, 0, z); B.box('glow', '#f4f9ff', 4.4, 0.08, 0.28, 0, 8.4, 0); B.box('matte', '#3a4047', 4.6, 0.12, 0.44, 0, 8.52, 0); }
+      for (const s of [-1, 1]) for (let i = 0; i * 6 < x1 - x0 - 6; i++) if (r() < 0.75) { B.at(x0 + 3 + i * 6, 0, s < 0 ? A[1] - 9 : A[3] + 9.4, PI / 2); prop(B, { t: 'car', k: 'hsuv'[Math.floor(r() * 4)], c: ['#8d99a6', '#2f6db5', '#e9ecef', '#5b4a8a'][i % 4] }); }
       world.add(B.build()); return;
     }
+    if (t.flakes) { const p = []; for (let i = 0; i < 700; i++) p.push((r() - 0.5) * 44, r() * 16, (r() - 0.5) * 44); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); flakes = new T.Points(g, new T.PointsMaterial({ color: '#ffffff', size: 0.09, transparent: true, opacity: 0.9, depthWrite: false })); flakes.frustumCulled = false; world.add(flakes); }
+    if (L.theme === 'desert') { // Tafelberge und Kakteen
+      const B = new Batch(), g = new T.CylinderGeometry(0.72, 1, 1, 9); for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.283, d = 62 + r() * 46, h = 9 + r() * 20, w = 9 + r() * 13; B.at(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d, r() * 3); B.add(g, 'matte', '#c07d4c', 0, h / 2, 0, 0, 0, 0, w, h, w * 0.8); B.add(g, 'matte', '#a9643b', 0, h * 0.28, 0, 0, 0, 0, w * 1.12, h * 0.56, w * 0.9); } world.add(B.build());
+      for (let k = 0; k < 22; k++) { const s = k % 4, f = r(); putTree(s < 2 ? A[0] + f * (A[2] - A[0]) : s === 2 ? A[0] - 3.5 - r() * 9 : A[2] + 3.5 + r() * 9, s < 2 ? (s ? A[1] - 3.5 - r() * 9 : A[3] + 3.5 + r() * 9) : A[1] + f * (A[3] - A[1]), 1, k); }
+      clouds(3); return;
+    }
     if (L.theme === 'harbor') {
-      const sea = new T.Mesh(new T.PlaneGeometry(400, 160).rotateX(-PI / 2), new T.MeshStandardMaterial({ color: '#2f7286', roughness: 0.16, metalness: 0.3 })); sea.position.set(0, -0.01, -114); world.add(sea);
+      const sea = new T.Mesh(new T.PlaneGeometry(400, 160).rotateX(-PI / 2), new T.MeshStandardMaterial({ color: '#2f7286', roughness: 0.16, metalness: 0.3 })); sea.position.set(0, -0.01, A[1] - 104); world.add(sea);
       const B = new Batch(), C = ['#c4472f', '#2a6f97', '#d99a2b', '#3d7a5a', '#8b3f5c', '#5d6b78'];
-      for (let s = 0; s < 14; s++) { const side = s % 2 ? 1 : -1; for (let y = 0; y < 1 + Math.floor(r() * 4); y++) B.box('matte', C[Math.floor(r() * 6)], 2.4, 2.5, 6, side * (24 + (s % 3) * 3.4) , 1.28 + y * 2.58, -20 + Math.floor(s / 2) * 7); }
+      for (let s = 0; s < 14; s++) { const side = s % 2 ? 1 : -1; for (let y = 0; y < 1 + Math.floor(r() * 4); y++) B.box('matte', C[Math.floor(r() * 6)], 2.4, 2.5, 6, cx + side * ((A[2] - A[0]) / 2 + 11 + (s % 3) * 3.4), 1.28 + y * 2.58, A[1] - 10 + Math.floor(s / 2) * 7); }
       for (const x of [-26, 8, 38]) { // Portalkräne
-        B.at(x, 0, -30); const c = '#d4502e';
+        B.at(x, 0, A[1] - 20); const c = '#d4502e';
         for (const a of [-5, 5]) for (const z of [-4, 4]) B.box('matte', c, 0.9, 22, 0.9, a, 11, z);
         for (const z of [-4, 4]) B.box('matte', c, 11, 1, 0.9, 0, 9, z); for (const a of [-5, 5]) B.box('matte', c, 0.9, 1.2, 40, a * 0.4, 22, -8); B.box('matte', '#f2f2ee', 3, 2.4, 3.4, 0, 20, 2); for (const a of [-2, 2]) B.box('matte', c, 0.5, 12, 0.5, a, 28, 3); B.box('matte', c, 0.3, 0.3, 26, 0, 28, -9, 0, 0, -0.42);
       }
-      B.at(-4, 0, -62); B.box('matte', '#24394d', 92, 7, 15, 0, 3, 0); B.box('matte', '#b3392b', 92.200, 1.6, 15.200, 0, 0.4, 0); B.box('matte', '#f1f1ec', 9, 15, 13, 36, 13, 0);
+      B.at(-4, 0, A[1] - 52); B.box('matte', '#24394d', 92, 7, 15, 0, 3, 0); B.box('matte', '#b3392b', 92.200, 1.6, 15.200, 0, 0.4, 0); B.box('matte', '#f1f1ec', 9, 15, 13, 36, 13, 0);
       for (let x = -42; x < 28; x += 6.4) for (let y = 0; y < 2 + Math.floor(r() * 4); y++) B.box('matte', C[Math.floor(r() * 6)], 6, 2.5, 13, x, 7.8 + y * 2.55, 0);
       world.add(B.build()); clouds(4); return;
     }
@@ -160,14 +188,14 @@
       line(A[1] - 8, A[3] + 10, (p, l, d, f, i) => putHouse(A[2] + far + 2 + d / 2, p, l, d, f, i, -PI / 2, nt));
       for (let x = A[0] + 2; x < A[2]; x += 6.5) { if (!L.sign || Math.abs(x + 1 - cx) > 7.5) putTree(x + r() * 2, A[1] - 3.4, 1, x); if (L.theme !== 'night') putTree(x + r() * 2, A[3] + 3.6, 0.95, x + 3); }
       for (let z = A[1] + 3; z < A[3]; z += 7) { putTree(A[0] - 3.6, z, 1, z); putTree(A[2] + 3.6, z + 1, 1, z + 5); }
-      if (L.ground === 'dirt') { const B = new Batch(), y = '#f0a818'; B.at(A[2] + 7, 0, A[1] - 6); for (let h = 0; h < 24; h += 2) { for (const x of [-0.8, 0.8]) for (const z of [-0.8, 0.8]) B.box('matte', y, 0.16, 2, 0.16, x, h + 1, z); B.box('matte', y, 2.2, 0.1, 0.1, 0, h + 1, 0.8, 0, 0.8); B.box('matte', y, 0.1, 0.1, 2.2, 0.8, h + 1, 0, 0, 0, 0.8); } B.box('matte', y, 34, 0.9, 0.9, -8, 24.4, 0); B.box('matte', '#8d8f91', 3, 2, 1.6, 7, 23.4, 0); B.box('matte', '#ffffff', 1.8, 2, 1.8, 0, 23.2, 1.6); world.add(B.build()); }
+      if (L.crane) { const B = new Batch(), y = '#f0a818'; B.at(A[2] + 7, 0, A[1] - 6); for (let h = 0; h < 24; h += 2) { for (const x of [-0.8, 0.8]) for (const z of [-0.8, 0.8]) B.box('matte', y, 0.16, 2, 0.16, x, h + 1, z); B.box('matte', y, 2.2, 0.1, 0.1, 0, h + 1, 0.8, 0, 0.8); B.box('matte', y, 0.1, 0.1, 2.2, 0.8, h + 1, 0, 0, 0, 0.8); } B.box('matte', y, 34, 0.9, 0.9, -8, 24.4, 0); B.box('matte', '#8d8f91', 3, 2, 1.6, 7, 23.4, 0); B.box('matte', '#ffffff', 1.8, 2, 1.8, 0, 23.2, 1.6); world.add(B.build()); }
     }
     if (t.lamps) {
-      const spots = street ? [[-15, 6, -PI / 2], [1.5, 6, -PI / 2], [15, 6, -PI / 2]] : [[A[0] + 0.4, 2.5, 0], [A[2] - 0.4, 0.5, PI], [A[0] + 0.4, 9.2, 0]];
-      for (const [x, z, ry] of spots) { const g = lampPost(true); g.position.set(x, 0, z); g.rotation.y = -ry; world.add(g); const p = new T.PointLight('#ffc27a', t.dark ? 55 : 30, 17, 1.7); p.position.set(x + Math.cos(ry) * 1.4, 4.7, z + Math.sin(ry) * 1.4); world.add(p); }
+      const spots = L.length ? [[A[0] - 0.9, cz, 0], [A[2] + 0.9, cz, PI], [cx, A[1] - 0.9, PI / 2], [cx, A[3] + 0.9, -PI / 2]] : street ? [[-15, 6, -PI / 2], [1.5, 6, -PI / 2], [15, 6, -PI / 2]] : [[A[0] + 0.4, 2.5, 0], [A[2] - 0.4, 0.5, PI], [A[0] + 0.4, 9.2, 0]];
+      for (const [x, z, ry] of spots) { const g = lampPost(true); g.position.set(x, 0, z); g.rotation.y = -ry; world.add(g); const p = new T.PointLight('#ffc27a', t.dark ? 55 : 30, L.length ? 24 : 17, 1.7); p.position.set(x + Math.cos(ry) * 1.4, 4.7, z + Math.sin(ry) * 1.4); world.add(p); }
     }
-    if (t.dark) { const g = new T.BufferGeometry(), p = []; for (let i = 0; i < 350; i++) { const a = r() * 7, e = 0.12 + r() * 1.3; p.push(300 * Math.cos(a) * Math.cos(e), 300 * Math.sin(e), 300 * Math.sin(a) * Math.cos(e)); } g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); world.add(new T.Points(g, new T.PointsMaterial({ color: '#cfdcff', size: 1.6, sizeAttenuation: false, fog: false }))); }
-    else clouds(6);
+    if (t.dark && !t.flakes) { const g = new T.BufferGeometry(), p = []; for (let i = 0; i < 350; i++) { const a = r() * 7, e = 0.12 + r() * 1.3; p.push(300 * Math.cos(a) * Math.cos(e), 300 * Math.sin(e), 300 * Math.sin(a) * Math.cos(e)); } g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); world.add(new T.Points(g, new T.PointsMaterial({ color: '#cfdcff', size: 1.6, sizeAttenuation: false, fog: false }))); }
+    else if (!t.dark && L.theme !== 'mist') clouds(6);
   }
   function clouds(n) { MODELS.CLOUD.color.set(L.theme === 'sunset' ? '#ffc7a8' : '#ffffff'); for (let i = 0; i < n; i++) { const g = cloud(), a = (i / n) * 6.28 + li; g.position.set(Math.cos(a) * 130, 42 + (i % 3) * 13, Math.sin(a) * 130); g.scale.setScalar(2.6 + (i % 2)); g.rotation.y = a; world.add(g); } }
   const memo = {}, tex = (k, w, h, f) => (memo[k] ||= canvas(w, h, f));
@@ -180,15 +208,17 @@
   const me2 = () => ({ x: car.x, z: car.z, a: car.a, l: CAR.l, w: CAR.w });
   function placeMovers(dt) {
     for (const m of movers) {
+      if (m.t === 'boom') { stepBoom(m, dt); continue; }
       const go = m.a + (m.dir < 0 ? PI : 0), reach = 1.6 + m.v * 0.95;
       const zone = { a: m.a, w: m.w + 0.5, l: m.l / 2 + reach, x: m.x + Math.cos(go) * (m.l / 2 + reach) / 2, z: m.z + Math.sin(go) * (m.l / 2 + reach) / 2 };
-      const blocked = dt && (SIM.hit(zone, me2()) || movers.some((q) => q !== m && SIM.hit(zone, q)));
+      const blocked = dt && (SIM.hit(zone, me2()) || movers.some((q) => q !== m && q.t !== 'boom' && SIM.hit(zone, q)));
       m.stuck = blocked ? m.stuck + dt : 0;
       if (m.stuck > 1.4 && m.stuck - dt <= 1.4 && state === 'play') snd.honk(m.t === 'car');
+      if (m.pop && m.dir > 0 && m.stuck > 1.2) { m.dir = -1; m.stuck = 0; m.vel = 0; } // macht Platz, statt die Gasse zu blockieren
       if (m.rest > 0) m.rest -= dt;
       else {
         m.vel = SIM.toward(m.vel, blocked ? 0 : m.v, (blocked ? 9 : 3) * dt); m.s += m.vel * m.dir * dt;
-        if (m.s >= m.len || m.s <= 0 && m.dir < 0) { if (m.loop) m.s = 0; else { m.s = clamp(m.s, 0, m.len); m.dir *= -1; } m.vel = 0; m.rest = m.wait; }
+        if (m.s >= m.len || m.s <= 0 && m.dir < 0) { if (m.loop) m.s = 0; else { m.s = clamp(m.s, 0, m.len); m.dir *= -1; } m.vel = 0; m.rest = m.pop && m.dir < 0 ? 1.4 : m.wait; }
       }
       const k = m.s / m.len, [p, q] = m.path; m.x = p[0] + (q[0] - p[0]) * k; m.z = p[1] + (q[1] - p[1]) * k; m.g.position.set(m.x, 0, m.z); m.g.rotation.y = -m.a;
     }
@@ -224,7 +254,7 @@
   /* ---------- Ablauf ---------- */
   let state = 'load', lives = 3, time = 0, hold = 0, wait = 0, moved = false, prevV = 0, shake = 0, near = 9, beep = 0, gearBack = false;
   const car = { x: 0, z: 0, a: 0, v: 0, s: 0 };
-  const NAMES = { car: 'geparktes Auto', wall: 'Mauer', hedge: 'Hecke', cone: 'Leitkegel', barrier: 'Absperrung', pillar: 'Pfeiler', container: 'Container', kerb: 'Bordstein', bollard: 'Poller', bin: 'Mülltonne', planter: 'Blumenkübel', trolley: 'Einkaufswagen', pallet: 'Ziegelpalette', forklift: 'Gabelstapler' };
+  const NAMES = { car: 'geparktes Auto', wall: 'Mauer', hedge: 'Hecke', cone: 'Leitkegel', barrier: 'Absperrung', pillar: 'Pfeiler', container: 'Container', kerb: 'Bordstein', bollard: 'Poller', bin: 'Mülltonne', planter: 'Blumenkübel', trolley: 'Einkaufswagen', pallet: 'Ziegelpalette', forklift: 'Gabelstapler', garage: 'Garage', stall: 'Marktstand', bale: 'Strohballen', crate: 'Holzkiste', snow: 'Schneehaufen', rock: 'Felsen', boom: 'Schranke' };
   const setState = (s) => { state = s; body.dataset.state = s; };
   const HEART = 'M12 20.500C5 15.300 3 12 3 8.700 3 6 5 4.200 7.400 4.200c1.900 0 3.500 1 4.600 2.900 1.100-1.900 2.700-2.900 4.600-2.900C19 4.200 21 6 21 8.700c0 3.300-2 6.600-9 11.800z', STAR = 'M12 2.500l2.900 6.200 6.700.800-5 4.600 1.300 6.700L12 17.500l-5.900 3.300 1.300-6.700-5-4.600 6.700-.800z';
   const stars = (n) => `<span class="stars" role="img" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => `<svg viewBox="0 0 24 24" class="${i < n ? 'y' : ''}"><path d="${STAR}"/></svg>`).join('')}</span>`;
@@ -233,13 +263,13 @@
   let toastT = 0; const toast = (m, k = '', s = 3) => { $('toast').textContent = m; $('toast').className = 'show ' + k; toastT = s; };
   function spawn() {
     Object.assign(car, L.start, { v: 0, s: 0 }); hold = 0; gearBack = false; alarm.visible = false; moved = false; camYaw = car.a; orbit = 0; tiltO = 0; camSnap = true; bayColor(0); $('toast').className = '';
-    if (movers.some((m) => SIM.hit(m, { ...me2(), l: 8, w: 4 }))) movers.forEach((m) => (m.s = m.at || 0));
+    if (movers.some((m) => SIM.hit(m, { ...me2(), l: 8, w: 4 }))) movers.forEach((m) => m.t !== 'boom' && (m.s = m.at || 0));
   }
   function startLevel(i, keep) { if (!world || li !== i || L !== LEVELS[i]) buildWorld(i); lives = keep || 3; time = 0; $('num').textContent = i + 1; $('lvname').textContent = L.name; showLives(); spawn(); setState('play'); clearView(); toast(L.hint, '', 7); document.activeElement?.blur?.(); }
   function crash(o, p) {
     lives--; showLives(); setState('crash'); wait = 1.5; shake = calm ? 0 : 0.35; car.v = 0; snd.crash(); snd.engine(0, 0, false);
     const c = Math.cos(car.a), s = Math.sin(car.a); burst(car.x + p.x * c - p.z * s, 0.6, car.z + p.x * s + p.z * c, 16, ['#ffd23f', '#ff7a1a', '#ffffff'], 2.4, 0.07, 0.8);
-    const h = { container: 2.6 * (o.n || 1), wall: 2, pillar: 2.6, car: 1.5, hedge: 1, kerb: 0.2, forklift: 2 }[o.t] || 1; alarm.position.set(o.x, h / 2, o.z); alarm.rotation.y = -o.a; alarm.scale.set(o.l + 0.06, h, o.w + 0.06); alarm.visible = true;
+    const h = { container: 2.6 * (o.n || 1), wall: 2, pillar: 2.6, car: 1.5, hedge: 1, kerb: 0.2, forklift: 2, garage: 2.5, stall: 2.6, bale: 1.4, crate: 1.4 }[o.t] || 1; alarm.position.set(o.x, h / 2, o.z); alarm.rotation.y = -o.a; alarm.scale.set(o.l + 0.06, h, o.w + 0.06); alarm.visible = true;
     toast(`Berührt: ${o.mover && o.t === 'car' ? 'fahrendes Auto' : NAMES[o.t]}. ${lives ? `Noch ${lives} Leben` : 'Kein Leben mehr'}`, 'bad', 1.6);
   }
   function win() {
@@ -247,7 +277,7 @@
     save.best[li] = { s: Math.max(lives, b ? b.s : 0), t: b ? Math.min(b.t, t) : t }; save.open = Math.max(save.open, Math.min(LEVELS.length, li + 2)); store();
     if (!calm) burst(car.x, 1.6, car.z, 70, ['#d3202a', '#ffd23f', '#ffffff', '#1f7be0', '#25a55f'], 4.6, 0.14, 2.4);
     const last = li === LEVELS.length - 1, all = Object.keys(save.best).length === LEVELS.length, sum = Object.values(save.best).reduce((a, q) => a + q.s, 0);
-    card(last && all ? 'Alle zehn geschafft' : 'Eingeparkt', stars(lives), `${clock(time)} Minuten, ${lives === 3 ? 'ohne einen Kratzer' : lives === 1 ? 'mit dem letzten Leben' : 'noch 2 Leben übrig'}.${rec ? ' Neue Bestzeit.' : ''}${last && all ? ` Du hast ${sum} von 30 Sternen.` : ''}`,
+    card(last && all ? 'Alle Level geschafft' : 'Eingeparkt', stars(lives), `${clock(time)} Minuten, ${lives === 3 ? 'ohne einen Kratzer' : lives === 1 ? 'mit dem letzten Leben' : 'noch 2 Leben übrig'}.${rec ? ' Neue Bestzeit.' : ''}${last && all ? ` Du hast ${sum} von ${LEVELS.length * 3} Sternen.` : ''}`,
       last ? [['Zur Levelauswahl', menu], ['Nochmal fahren', () => startLevel(li)]] : [['Weiter zu Level ' + (li + 2), () => startLevel(li + 1)], ['Nochmal fahren', () => startLevel(li)], ['Levelauswahl', menu]]);
   }
   function fail() { setState('fail'); snd.lose(); card('Leben aufgebraucht', '', `Level ${li + 1} beginnt von vorn, wieder mit drei Leben.`, [['Neuer Versuch', () => startLevel(li)], ['Levelauswahl', menu]]); }
@@ -257,9 +287,14 @@
   function menu() {
     const next = Math.min(save.open, LEVELS.length) - 1; buildWorld(next); spawn(); setState('menu'); snd.engine(0, 0, false);
     $('play').disabled = false; $('play').textContent = Object.keys(save.best).length ? `Weiter mit Level ${next + 1}` : 'Losfahren'; $('play').onclick = () => { snd.init(); startLevel(next); };
-    $('levels').innerHTML = LEVELS.map((l, i) => { const b = save.best[i]; return `<button data-i="${i}" class="${b ? 'done' : ''}" ${i < save.open ? '' : 'disabled aria-label="Level ' + (i + 1) + ', gesperrt"'}><b>${i + 1}</b><span>${l.name}</span><small>${b ? stars(b.s) : ''}</small></button>`; }).join('');
+    chapter(Math.floor(next / 10));
     $('unlock').hidden = save.open >= LEVELS.length;
   }
+  function chapter(c) {
+    $('tabs').innerHTML = [0, 1, 2, 3].map((k) => `<button data-c="${k}" aria-pressed="${k === c}">${k * 10 + 1}–${k * 10 + 10}</button>`).join('');
+    $('levels').innerHTML = LEVELS.map((l, i) => { if (Math.floor(i / 10) !== c) return ''; const b = save.best[i]; return `<button data-i="${i}" class="${b ? 'done' : ''}" ${i < save.open ? '' : 'disabled aria-label="Level ' + (i + 1) + ', gesperrt"'}><b>${i + 1}</b><span>${l.name}</span><small>${b ? stars(b.s) : ''}</small></button>`; }).join('');
+  }
+  $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { chapter(+b.dataset.c); $('tabs').children[+b.dataset.c].focus(); } };
   $('levels').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { snd.init(); startLevel(+b.dataset.i); } };
   $('unlock').onclick = () => { save.open = LEVELS.length; store();menu();};
 
@@ -331,6 +366,7 @@
     if (car.v < -0.05 || (Math.abs(car.v) < 0.05 && inp.gas < 0)) gearBack = true; else if (car.v > 0.05 || inp.gas > 0) gearBack = false;
     const box = me2(), side = [9, 9, 9, 9]; near = 9;
     for (const o of [...L.ob, ...movers]) {
+      if (o.t === 'boom' && !o.solid) continue;
       if (Math.hypot(o.x - car.x, o.z - car.z) > (o.l + o.w) / 2 + 5) continue;
       if (SIM.hit(box, o)) return crash(o, SIM.gap(box, o));
       const g = SIM.gap(box, o); if (o.t !== 'kerb') near = Math.min(near, g.d);
@@ -358,6 +394,8 @@
   function render(dt, now) {
     const live = state === 'play' || state === 'pause' || state === 'crash', rev = live && gearBack;
     me.pose(car, state === 'play' ? dt : 0.0001, { reverse: rev, braking, acc: accS });
+    if (big) { const x = Math.round(car.x), z = Math.round(car.z); sun.position.set(x + theme.pos[0], theme.pos[1], z + theme.pos[2]); sun.target.position.set(x, 0, z); }
+    if (flakes) { flakes.position.set(car.x, 0, car.z); if (!calm) { const p = flakes.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (1.1 + (i % 5) * 0.2); if (y < 0) y += 16; p.setY(i, y); } p.needsUpdate = true; } }
     stepBits(dt); camera(dt); bayM.pin.position.y = 3.1 + (calm ? 0 : Math.sin(now / 420) * 0.15); bayM.pin.material.visible = state !== 'menu'; bayM.pin.material.opacity = clamp((Math.min(Math.hypot(car.x - L.bay.x, car.z - L.bay.z) - 5, cam.position.distanceTo(bayM.pin.getWorldPosition(pinP)) - 8)) / 2.5, 0, 1); bayM.fill.material.opacity = 0.42 + (calm ? 0 : 0.14 * Math.sin(now / 300));
     guide.visible = live && state !== 'crash'; if (guide.visible) drawGuide(gearBack); if (!live) sensors.forEach((s) => (s.material.opacity = 0));
     renderer.setRenderTarget(null); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.shadowMap.autoUpdate = true; renderer.clear(); renderer.render(scene, cam);
